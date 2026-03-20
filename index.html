@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ZoteroPlus</title>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons+Outlined">
+    <script type="text/javascript" src="https://onlyoffice.github.io/sdkjs-plugins/v1/plugins.js"></script>
+    <script type="text/javascript" src="https://onlyoffice.github.io/sdkjs-plugins/v1/plugins-ui.js"></script>
+    <link rel="stylesheet" href="https://onlyoffice.github.io/sdkjs-plugins/v1/plugins.css">
+    <link rel="stylesheet" href="styles/main.css">
+    <script type="text/javascript" src="scripts/vendor/citeproc_commonjs.js"></script>
+</head>
+<body>
+    <!-- Loading overlay -->
+    <div id="loader" class="loader-overlay">
+        <div class="loader-spinner"></div>
+        <div class="loader-text i18n">Connecting to Zotero...</div>
+    </div>
+
+    <!-- Error banner -->
+    <div id="errorBanner" class="error-banner hidden">
+        <span id="errorText"></span>
+        <span class="error-close" id="errorClose">&times;</span>
+    </div>
+
+    <!-- Connection / Login State -->
+    <div id="loginState" class="state hidden">
+        <div class="state-header">
+            <img src="resources/icons/addEditCitation_26.png" alt="Zotero" class="header-icon">
+            <h2>ZoteroPlus</h2>
+        </div>
+
+        <div class="connection-status" id="connectionStatus">
+            <div class="status-indicator" id="statusIndicator"></div>
+            <span id="statusText" class="i18n">Checking Zotero...</span>
+        </div>
+
+        <div class="login-section">
+            <div class="login-mode-tabs">
+                <button class="tab-btn active" id="tabLocal" data-mode="local">
+                    <span class="material-icons-outlined">computer</span>
+                    <span class="i18n">Local</span>
+                </button>
+                <button class="tab-btn" id="tabOnline" data-mode="online">
+                    <span class="material-icons-outlined">cloud</span>
+                    <span class="i18n">Online</span>
+                </button>
+            </div>
+
+            <!-- Local mode -->
+            <div id="localMode" class="login-mode">
+                <p class="mode-description i18n">Connect to Zotero running on this computer. Make sure Zotero is open.</p>
+                <button class="btn btn-primary full-width" id="btnConnectLocal">
+                    <span class="i18n">Connect to Zotero</span>
+                </button>
+            </div>
+
+            <!-- Online mode -->
+            <div id="onlineMode" class="login-mode hidden">
+                <p class="mode-description i18n">Connect using your Zotero API key from zotero.org/settings/keys</p>
+                <div class="form-group">
+                    <label class="i18n" for="apiKeyInput">API Key</label>
+                    <input type="text" id="apiKeyInput" class="form-input i18n" placeholder="Enter your Zotero API key">
+                </div>
+                <button class="btn btn-primary full-width" id="btnConnectOnline">
+                    <span class="i18n">Connect</span>
+                </button>
+            </div>
+        </div>
+
+        <div class="login-footer">
+            <a href="https://www.zotero.org" target="_blank" class="link i18n">zotero.org</a>
+        </div>
+    </div>
+
+    <!-- Main State - Toolbar + Search + Results -->
+    <div id="mainState" class="state main-state hidden">
+        <!-- Toolbar matching LibreOffice buttons -->
+        <div class="toolbar">
+            <button class="toolbar-btn" id="btnAddCitation" title="Add/Edit Citation">
+                <img src="resources/icons/addEditCitation_16.png" alt="Add/Edit Citation">
+            </button>
+            <button class="toolbar-btn" id="btnAddNote" title="Add Note">
+                <img src="resources/icons/addNote_16.png" alt="Add Note">
+            </button>
+            <button class="toolbar-btn" id="btnAddBibliography" title="Add/Edit Bibliography">
+                <img src="resources/icons/addEditBibliography_16.png" alt="Add/Edit Bibliography">
+            </button>
+            <div class="toolbar-separator"></div>
+            <button class="toolbar-btn" id="btnRefresh" title="Refresh">
+                <img src="resources/icons/refresh_16.png" alt="Refresh">
+            </button>
+            <button class="toolbar-btn" id="btnSetDocPrefs" title="Document Preferences">
+                <img src="resources/icons/setDocPrefs_16.png" alt="Document Preferences">
+            </button>
+            <button class="toolbar-btn" id="btnUnlinkCitations" title="Unlink Citations">
+                <img src="resources/icons/removeCodes_16.png" alt="Unlink Citations">
+            </button>
+        </div>
+
+        <!-- Search section -->
+        <div class="search-section">
+            <div class="search-row">
+                <input type="text" id="searchInput" class="form-input search-input i18n" placeholder="Search Zotero library...">
+                <button class="btn-icon" id="btnSearch" title="Search">
+                    <span class="material-icons-outlined">search</span>
+                </button>
+            </div>
+            <div class="filter-row">
+                <select id="librarySelect" class="form-select">
+                    <option value="my_library" class="i18n">My Library</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- Search results -->
+        <div class="results-section" id="resultsSection">
+            <div id="resultsList" class="results-list"></div>
+            <div id="noResults" class="no-results hidden">
+                <span class="material-icons-outlined">search_off</span>
+                <span class="i18n">No results found</span>
+            </div>
+            <div id="loadMoreContainer" class="load-more hidden">
+                <button class="btn btn-secondary btn-sm" id="btnLoadMore">
+                    <span class="i18n">Load More</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Selected citations -->
+        <div class="selected-section" id="selectedSection">
+            <div class="selected-header">
+                <span class="i18n">Selected</span>
+                <span id="selectedCount" class="badge">0</span>
+            </div>
+            <div id="selectedList" class="selected-list"></div>
+        </div>
+
+        <!-- Action buttons -->
+        <div class="action-buttons">
+            <button class="btn btn-primary full-width" id="btnInsertCitation" disabled>
+                <span class="i18n">Insert Citation</span>
+            </button>
+            <div class="action-row">
+                <button class="btn btn-secondary flex-1" id="btnInsertBibliography">
+                    <span class="i18n">Insert Bibliography</span>
+                </button>
+                <button class="btn btn-secondary flex-1" id="btnRefreshAll">
+                    <span class="i18n">Refresh</span>
+                </button>
+            </div>
+            <button class="btn btn-text full-width" id="btnSaveAsText">
+                <span class="i18n">Unlink Citations</span>
+            </button>
+        </div>
+
+        <!-- Footer -->
+        <div class="main-footer">
+            <a href="#" id="btnReconfigure" class="link i18n">Reconfigure</a>
+            <span class="separator">|</span>
+            <a href="#" id="btnSettings" class="link i18n">Settings</a>
+        </div>
+    </div>
+
+    <!-- Settings State -->
+    <div id="settingsState" class="state hidden">
+        <div class="settings-header">
+            <button class="btn-icon" id="btnBackFromSettings" title="Back">
+                <span class="material-icons-outlined">arrow_back</span>
+            </button>
+            <h3 class="i18n">Document Preferences</h3>
+        </div>
+
+        <div class="settings-content">
+            <!-- Citation Style -->
+            <div class="form-group">
+                <label class="i18n" for="styleFilterInput">Citation Style</label>
+                <input type="text" id="styleFilterInput" class="form-input i18n" placeholder="Filter styles...">
+                <select id="styleSelect" class="form-select" size="6">
+                </select>
+            </div>
+
+            <!-- Custom Style Upload -->
+            <div class="form-group">
+                <label class="i18n">Custom Style</label>
+                <div class="file-upload">
+                    <input type="file" id="cslFileInput" accept=".csl,.xml" class="file-input">
+                    <button class="btn btn-secondary btn-sm" id="btnUploadStyle">
+                        <span class="material-icons-outlined">upload_file</span>
+                        <span class="i18n">Upload .csl file</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Language -->
+            <div class="form-group">
+                <label class="i18n" for="languageSelect">Language</label>
+                <select id="languageSelect" class="form-select">
+                </select>
+            </div>
+
+            <!-- Notes Style -->
+            <div class="form-group">
+                <label class="i18n">Citation Format</label>
+                <div class="radio-group">
+                    <label class="radio-label">
+                        <input type="radio" name="notesStyle" value="inline" checked>
+                        <span class="i18n">In-text Citations</span>
+                    </label>
+                    <label class="radio-label">
+                        <input type="radio" name="notesStyle" value="footnotes">
+                        <span class="i18n">Footnotes</span>
+                    </label>
+                    <label class="radio-label">
+                        <input type="radio" name="notesStyle" value="endnotes">
+                        <span class="i18n">Endnotes</span>
+                    </label>
+                </div>
+            </div>
+
+            <!-- Auto Display Items -->
+            <div class="form-group">
+                <label class="checkbox-label">
+                    <input type="checkbox" id="autoDisplayItems" checked>
+                    <span class="i18n">Auto-display items on collection select</span>
+                </label>
+                <div class="form-hint i18n">When enabled, all items in the selected collection are shown automatically. Search acts as a filter. When disabled, items are only shown after searching.</div>
+            </div>
+
+            <button class="btn btn-primary full-width" id="btnSaveSettings">
+                <span class="i18n">Save Settings</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Main application script -->
+    <script type="text/javascript" src="scripts/zotero-connector.js"></script>
+    <script type="text/javascript" src="scripts/citation-manager.js"></script>
+    <script type="text/javascript" src="scripts/settings-manager.js"></script>
+    <script type="text/javascript" src="scripts/app.js"></script>
+</body>
+</html>

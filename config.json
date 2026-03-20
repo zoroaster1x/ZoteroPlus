@@ -1,0 +1,67 @@
+{
+	"name": "ZoteroPlus",
+	"nameLocale": {
+		"ru": "ZoteroPlus",
+		"fr": "ZoteroPlus",
+		"es": "ZoteroPlus",
+		"pt-BR": "ZoteroPlus",
+		"de": "ZoteroPlus"
+	},
+	"guid": "asc.{E5A2F1C3-7B8D-4F6A-9C0E-3D2B1A4F5E6D}",
+	"version": "1.0.0",
+	"minVersion": "7.3.3",
+
+	"variations": [
+		{
+			"description": "Full-featured Zotero integration for OnlyOffice — a faithful port of the LibreOffice Zotero plugin with sidebar UI, proper citation tracking, deletion detection, and bibliography sync.",
+			"descriptionLocale": {
+				"ru": "Полнофункциональная интеграция Zotero для OnlyOffice — точный порт плагина Zotero для LibreOffice с боковой панелью, отслеживанием цитат, обнаружением удалений и синхронизацией библиографии.",
+				"fr": "Intégration Zotero complète pour OnlyOffice — un portage fidèle du plugin Zotero pour LibreOffice avec panneau latéral, suivi des citations, détection des suppressions et synchronisation de la bibliographie.",
+				"es": "Integración completa de Zotero para OnlyOffice — un puerto fiel del plugin Zotero para LibreOffice con panel lateral, seguimiento de citas, detección de eliminaciones y sincronización de bibliografía.",
+				"pt-BR": "Integração completa do Zotero para OnlyOffice — uma portagem fiel do plugin Zotero para LibreOffice com painel lateral, rastreamento de citações, detecção de exclusões e sincronização de bibliografia.",
+				"de": "Vollständige Zotero-Integration für OnlyOffice — eine originalgetreue Portierung des LibreOffice Zotero-Plugins mit Seitenleiste, Zitatverfolgung, Löscherkennung und Bibliografie-Synchronisation."
+			},
+			"url": "index.html",
+			"icons": ["resources/light/icon.png", "resources/light/icon@2x.png"],
+			"icons2": [
+				{
+					"style": "light",
+					"100%": { "normal": "resources/light/icon.png" },
+					"125%": { "normal": "resources/light/icon@1.25x.png" },
+					"150%": { "normal": "resources/light/icon@1.5x.png" },
+					"175%": { "normal": "resources/light/icon@1.75x.png" },
+					"200%": { "normal": "resources/light/icon@2x.png" }
+				},
+				{
+					"style": "dark",
+					"100%": { "normal": "resources/dark/icon.png" },
+					"125%": { "normal": "resources/dark/icon@1.25x.png" },
+					"150%": { "normal": "resources/dark/icon@1.5x.png" },
+					"175%": { "normal": "resources/dark/icon@1.75x.png" },
+					"200%": { "normal": "resources/dark/icon@2x.png" }
+				}
+			],
+			"isViewer": false,
+			"EditorsSupport": ["word"],
+			"initDataType": "text",
+			"initData": "",
+			"isVisual": true,
+			"isModal": false,
+			"isInsideMode": true,
+			"isUpdateOleOnResize": false,
+			"initOnSelectionChanged": false,
+			"store": {
+				"background": {
+					"light": "#CC2936",
+					"dark": "#CC2936"
+				},
+				"screenshots": [],
+				"icons": {
+					"light": "resources/light",
+					"dark": "resources/dark"
+				},
+				"categories": ["specAbilities"]
+			}
+		}
+	]
+}
