@@ -141,17 +141,17 @@
         isOperationInProgress = inProgress;
         var btns = [
             els.btnAddCitation, els.btnAddNote, els.btnAddBibliography,
-            els.btnRefresh, els.btnUnlinkCitations,
-            els.btnInsertBibliography, els.btnRefreshAll, els.btnSaveAsText
+ els.btnRefresh, els.btnUnlinkCitations,
+ els.btnInsertBibliography, els.btnRefreshAll, els.btnSaveAsText
         ];
         btns.forEach(function (btn) {
             if (btn) btn.disabled = inProgress;
         });
-        if (!inProgress) {
-            updateInsertButton();
-        } else {
-            els.btnInsertCitation.disabled = true;
-        }
+            if (!inProgress) {
+                updateInsertButton();
+            } else {
+                els.btnInsertCitation.disabled = true;
+            }
     }
 
     // ========== Login & Connection ==========
@@ -215,8 +215,8 @@
         if (ZoteroConnector.loadSavedSettings()) {
             showLoader("Reconnecting...");
             var checkPromise = ZoteroConnector.isOnline()
-                ? ZoteroConnector.checkOnlineAvailability()
-                : ZoteroConnector.checkLocalAvailability();
+            ? ZoteroConnector.checkOnlineAvailability()
+            : ZoteroConnector.checkLocalAvailability();
 
             checkPromise.then(function (available) {
                 if (available) {
@@ -441,9 +441,9 @@
             results.forEach(function (r) {
                 if (r.status === "fulfilled") totalShown += r.value;
             });
-            if (totalShown === 0) {
-                els.noResults.classList.remove("hidden");
-            }
+                if (totalShown === 0) {
+                    els.noResults.classList.remove("hidden");
+                }
         }).catch(function (err) {
             showError(err.message || "Search failed");
         });
@@ -888,7 +888,7 @@
             if (els.styleSelect.selectedOptions.length &&
                 els.styleSelect.selectedOptions[0].style.display === "none" && firstVisible) {
                 firstVisible.selected = true;
-            }
+                }
         });
 
         // Upload custom CSL
@@ -1195,20 +1195,96 @@
 
     // ========== Theme Support ==========
 
+    function fixThemeDefaults(theme) {
+        if (!theme["background-toolbar"]) theme["background-toolbar"] = "#f7f7f7";
+        if (!theme["text-normal"]) theme["text-normal"] = "rgb(51, 51, 51)";
+        if (!theme["text-secondary"]) theme["text-secondary"] = "#848484";
+        if (!theme["text-tertiary"]) theme["text-tertiary"] = "#bdbdbd";
+        if (!theme["text-inverse"]) theme["text-inverse"] = "white";
+        if (!theme["highlight-button-hover"]) theme["highlight-button-hover"] = "#e0e0e0";
+        if (!theme["highlight-button-pressed"]) theme["highlight-button-pressed"] = "#cbcbcb";
+        if (!theme["background-normal"]) theme["background-normal"] = "white";
+        if (!theme["border-regular-control"]) theme["border-regular-control"] = "#c0c0c0";
+        if (!theme["border-control-focus"]) theme["border-control-focus"] = "#848484";
+        if (!theme["background-toolbar-additional"]) theme["background-toolbar-additional"] = "#efefef";
+        return theme;
+    }
+
     function initTheme() {
         window.Asc.plugin.onThemeChanged = function (theme) {
             window.Asc.plugin.onThemeChangedBase(theme);
+            fixThemeDefaults(theme);
 
             var rules = "";
-            if (theme["text-normal"]) {
-                rules += ".link, .link:visited, .link:hover { color: " + theme["text-normal"] + " !important; }\n";
-            }
-            if (theme["border-regular-control"]) {
-                rules += ".results-section { border-color: " + theme["border-regular-control"] + "; }\n";
-            }
-            if (theme["background-normal"]) {
-                rules += ".result-item:hover { background: " + theme["highlight-button-hover"] + "; }\n";
-            }
+
+            // Links
+            rules += ".link, .link:visited, .link:hover { color: " + theme["text-normal"] + " !important; }\n";
+
+            // Loader
+            rules += ".loader-overlay { background: " + theme["background-normal"] + "; }\n";
+            rules += ".loader-text { color: " + theme["text-secondary"] + "; }\n";
+            rules += ".loader-spinner { border-color: " + theme["border-regular-control"] + "; border-top-color: #CC2936; }\n";
+
+            // Toolbar
+            rules += ".toolbar { background: " + theme["background-toolbar"] + "; border-bottom-color: " + theme["border-regular-control"] + "; }\n";
+            rules += ".toolbar-btn:hover { background: " + theme["highlight-button-hover"] + "; border-color: " + theme["border-regular-control"] + "; }\n";
+            rules += ".toolbar-separator { background: " + theme["border-regular-control"] + "; }\n";
+
+            // Forms
+            rules += ".form-input, .form-select { background: " + theme["background-normal"] + "; border-color: " + theme["border-regular-control"] + "; color: " + theme["text-normal"] + "; }\n";
+            rules += ".form-select option { background: " + theme["background-normal"] + "; color: " + theme["text-normal"] + "; }\n";
+            rules += ".form-input:focus, .form-select:focus { border-color: " + theme["border-control-focus"] + "; }\n";
+            rules += ".form-input::placeholder { color: " + theme["text-tertiary"] + "; }\n";
+            rules += ".form-group label { color: " + theme["text-normal"] + "; }\n";
+
+            // Results
+            rules += ".results-section { border-color: " + theme["border-regular-control"] + "; }\n";
+            rules += ".result-item { border-bottom-color: " + theme["highlight-button-hover"] + "; }\n";
+            rules += ".result-item:hover { background: " + theme["highlight-button-hover"] + "; }\n";
+            rules += ".result-item.selected { background: " + theme["highlight-button-pressed"] + "; }\n";
+            rules += ".result-title { color: " + theme["text-normal"] + "; }\n";
+            rules += ".result-authors { color: " + theme["text-secondary"] + "; }\n";
+            rules += ".result-year { color: " + theme["text-tertiary"] + "; }\n";
+            rules += ".no-results { color: " + theme["text-tertiary"] + "; }\n";
+
+            // Selected items
+            rules += ".selected-header { color: " + theme["text-normal"] + "; }\n";
+            rules += ".selected-item { background: " + theme["background-toolbar"] + "; color: " + theme["text-normal"] + "; }\n";
+
+            // Buttons
+            rules += ".btn-secondary { border-color: " + theme["border-regular-control"] + "; color: " + theme["text-normal"] + "; }\n";
+            rules += ".btn-secondary:hover:not(:disabled) { background: " + theme["highlight-button-hover"] + "; }\n";
+            rules += ".btn-text { color: " + theme["text-secondary"] + "; }\n";
+            rules += ".btn-icon:hover { background: " + theme["highlight-button-hover"] + "; }\n";
+
+            // Login state
+            rules += ".state-header { border-bottom-color: " + theme["border-regular-control"] + "; }\n";
+            rules += ".state-header h2 { color: " + theme["text-normal"] + "; }\n";
+            rules += ".connection-status { background: " + theme["background-toolbar"] + "; color: " + theme["text-normal"] + "; }\n";
+            rules += ".login-mode-tabs { border-color: " + theme["border-regular-control"] + "; }\n";
+            rules += ".tab-btn { color: " + theme["text-normal"] + "; }\n";
+            rules += ".tab-btn.active { color: " + theme["text-inverse"] + "; }\n";
+            rules += ".tab-btn:not(.active):hover { background: " + theme["highlight-button-hover"] + "; }\n";
+            rules += ".mode-description { color: " + theme["text-secondary"] + "; }\n";
+
+            // Settings
+            rules += ".settings-header { border-bottom-color: " + theme["border-regular-control"] + "; }\n";
+            rules += ".settings-header h3 { color: " + theme["text-normal"] + "; }\n";
+            rules += ".radio-label, .checkbox-label { color: " + theme["text-normal"] + "; }\n";
+            rules += ".form-hint { color: " + theme["text-secondary"] + "; }\n";
+
+            // Footer
+            rules += ".main-footer { border-top-color: " + theme["border-regular-control"] + "; }\n";
+            rules += ".separator { color: " + theme["text-tertiary"] + "; }\n";
+
+            // Confirm dialog
+            rules += ".confirm-dialog { background: " + theme["background-normal"] + "; }\n";
+            rules += ".confirm-message { color: " + theme["text-secondary"] + "; }\n";
+            rules += ".confirm-title { color: " + theme["text-normal"] + "; }\n";
+
+            // Scrollbar
+            rules += "::-webkit-scrollbar-thumb { background: " + theme["highlight-button-pressed"] + "; }\n";
+            rules += "::-webkit-scrollbar-thumb:hover { background: " + theme["text-tertiary"] + "; }\n";
 
             var styleTheme = document.getElementById("pluginThemeStyles");
             if (!styleTheme) {
