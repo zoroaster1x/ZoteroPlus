@@ -24,6 +24,7 @@ var CitationManager = (function () {
     // Storage for citation data
     var _citationItems = {};   // id -> citation item data
     var _citationOrder = [];   // ordered list of citation IDs for numbering
+    var _citationClusterCount = 0; // number of citation clusters in document
     var _formatter = null;     // CSL.Engine instance
     var _notesStyle = null;    // "footnotes", "endnotes", or null (inline)
     var _styleFormat = null;   // "note" or other
@@ -322,7 +323,9 @@ var CitationManager = (function () {
      * Matches LibreOffice's addEditCitation command
      */
     function insertCitations(selectedItems) {
-        var citation = new CSLCitation(Object.keys(_citationItems).length, "");
+        // Use sequential citation cluster count for noteIndex (not item count)
+        _citationClusterCount++;
+        var citation = new CSLCitation(_citationClusterCount, "");
 
         // Items from search are already in CSL-JSON format (from csljson API format)
         // Fill citation directly from them - do NOT double-fill
@@ -412,10 +415,14 @@ var CitationManager = (function () {
 
         // Generate formatted text
         var formattedText = "";
+        var supSub = { text: "", positions: [] };
         if (_formatter) {
             try {
+                var rawHtml = _formatter.makeCitationCluster(keysForCluster);
+                // Extract sup/sub positions from HTML before converting to plain text
+                supSub = _removeSuperSubTags(rawHtml);
                 var tempDiv = document.createElement("div");
-                tempDiv.innerHTML = _formatter.makeCitationCluster(keysForCluster);
+                tempDiv.innerHTML = supSub.text;
                 formattedText = tempDiv.innerText;
             } catch (e) {
                 console.error("ZoteroPlus: Citation formatting error", e);
@@ -444,10 +451,9 @@ var CitationManager = (function () {
         }
 
         // Build the field
-        var supSub = _removeSuperSubTags(formattedText);
         var field = {
             Value: CIT_PREFIX + " " + CIT_SUFFIX + JSON.stringify(citation.toJSON()),
-            Content: supSub.text
+            Content: formattedText
         };
 
         return _addAddinField(field).then(function () {
@@ -483,6 +489,7 @@ var CitationManager = (function () {
     function _synchronizeWithDocument() {
         _citationItems = {};
         _citationOrder = [];
+        _citationClusterCount = 0;
 
         return _getZoteroFields().then(function (fields) {
             var bibField = null;
@@ -490,7 +497,7 @@ var CitationManager = (function () {
             var citationFields = [];
             var emptyFieldIds = [];
             var currentFieldIds = new Set();
-            var numOfItems = 0;
+            var noteIndex = 0;  // Sequential citation cluster index (for proper ibid/subsequent tracking)
 
             // Separate citation and bibliography fields
             fields.forEach(function (field) {
@@ -540,13 +547,15 @@ var CitationManager = (function () {
                         return { field: Object.assign({}, field), citation: null };
                     }
 
-                    var citation = new CSLCitation(numOfItems, data.citationID || "");
+                    // Use sequential noteIndex for proper subsequent/ibid tracking
+                    noteIndex++;
+                    var citation = new CSLCitation(noteIndex, data.citationID || "");
 
                     if (data.citationItems) {
-                        numOfItems += citation.fillFromObject(data);
+                        citation.fillFromObject(data);
                     } else {
                         // Old format single item
-                        numOfItems += citation.fillFromObject(data);
+                        citation.fillFromObject(data);
                     }
 
                     citation.getCitationItems().forEach(function (item) {
@@ -559,24 +568,30 @@ var CitationManager = (function () {
                     return { field: Object.assign({}, field), citation: citation };
                 });
 
+                // Track total citation cluster count for proper noteIndex on new insertions
+                _citationClusterCount = noteIndex;
+
                 // Update formatter with current items
                 _updateFormatter();
 
-                // Reformat all citations
+                // Reformat all citations (handle superscript in HTML output)
                 var updatedFields = fieldsWithCitations.map(function (entry) {
                     if (!entry.citation || !_formatter) return entry.field;
 
                     var keysL = entry.citation.getInfoForCitationCluster();
-                    var tempDiv = document.createElement("div");
                     try {
-                        tempDiv.innerHTML = _formatter.makeCitationCluster(keysL);
+                        var rawHtml = _formatter.makeCitationCluster(keysL);
+                        // Extract sup/sub before converting to text
+                        var supSub = _removeSuperSubTags(rawHtml);
+                        var tempDiv = document.createElement("div");
+                        tempDiv.innerHTML = supSub.text;
+                        var newContent = tempDiv.innerText;
+                        entry.field.Content = newContent;
                     } catch (e) {
                         console.warn("ZoteroPlus: Failed to format citation", e);
                         return entry.field;
                     }
-                    var newContent = tempDiv.innerText;
 
-                    entry.field.Content = newContent;
                     entry.field.Value = CIT_PREFIX + " " + CIT_SUFFIX + JSON.stringify(entry.citation.toJSON());
 
                     return entry.field;
@@ -593,39 +608,57 @@ var CitationManager = (function () {
     }
 
     /**
-     * Generate bibliography text
+     * Generate bibliography text.
+     * Returns an object: { text: string, supSubPositions: Array }
+     * The text has extra whitespace cleaned, and bibliography entries
+     * separated by proper newlines (not Shift+Enter / <br>).
      */
     function _makeBibliography() {
         // Ensure formatter is initialized
         if (!_formatter) {
             _updateFormatter();
         }
-        if (!_formatter) return "";
+        if (!_formatter) return { text: "", supSubPositions: [] };
 
-        var tempDiv = document.createElement("div");
         try {
             var bibObject = _formatter.makeBibliography();
-            if (!bibObject || bibObject === false) return "";
+            if (!bibObject || bibObject === false) return { text: "", supSubPositions: [] };
 
-            var bibItems = [];
+            var entries = [];
             for (var i = 0; i < bibObject[0].entry_ids.length; i++) {
                 var bibText = bibObject[1][i];
-                // Remove extra newlines
+                // Remove extra newlines within each entry
                 while (bibText.indexOf("\n") !== bibText.lastIndexOf("\n")) {
                     bibText = bibText.replace(/\n/, "");
                 }
-                bibItems.push(bibText);
+                // Strip remaining newlines and trim whitespace
+                bibText = bibText.replace(/\n/g, "").trim();
+                entries.push(bibText);
             }
-            tempDiv.innerHTML = bibItems.join("");
+
+            // Join entries with HTML, then extract text with sup/sub preserved
+            var fullHtml = entries.join("\n");
+
+            // Process <sup> and <sub> tags before converting to text
+            var supSub = _removeSuperSubTags(fullHtml);
+
+            // Now convert remaining HTML to plain text
+            var tempDiv = document.createElement("div");
+            tempDiv.innerHTML = supSub.text;
+            var plainText = tempDiv.innerText;
+
+            // Clean up: remove all leading whitespace from the start of each line
+            // Fix: Issue #360/#326 - extra spaces at beginning of bibliography entries
+            plainText = plainText.replace(/^[ \t]+/gm, "");
+
+            return { text: plainText, supSubPositions: supSub.positions };
         } catch (e) {
             if (_stylesManager && !_stylesManager.doesStyleHaveBibliography()) {
-                return "";
+                return { text: "", supSubPositions: [] };
             }
             console.error("ZoteroPlus: Failed to generate bibliography", e);
             throw new Error("Failed to apply this style.");
         }
-
-        return tempDiv.innerText;
     }
 
     /**
@@ -634,8 +667,10 @@ var CitationManager = (function () {
      *
      * @param {boolean} updateAll - Whether to update all citation text
      * @param {boolean} insertBib - Whether to insert/update bibliography
+     * @param {boolean} skipBibUpdate - If true, skip updating an existing bibliography field
+     *   (used after citation insertion to avoid cursor jump to bibliography - Issue #335)
      */
-    function updateCslItems(updateAll, insertBib) {
+    function updateCslItems(updateAll, insertBib, skipBibUpdate) {
         return _synchronizeWithDocument().then(function (info) {
             var updatedFields = info.updatedFields;
             var bibField = info.bibField;
@@ -645,17 +680,19 @@ var CitationManager = (function () {
                 return [];
             }
 
-            if (bibField) {
+            if (bibField && !skipBibUpdate) {
                 // Update existing bibliography
                 if (updatedFields.length === 0) {
                     bibField.Content = "No citations in document.";
                 } else {
-                    bibField.Content = _makeBibliography();
+                    var bibResult = _makeBibliography();
+                    bibField.Content = bibResult.text;
                 }
                 updatedFields.push(bibField);
             } else if (insertBib) {
                 // Insert new bibliography
-                var bibText = _makeBibliography();
+                var bibResult = _makeBibliography();
+                var bibText = bibResult.text;
                 if (updatedFields.length === 0) {
                     bibText = "No citations in document.";
                 }
@@ -664,15 +701,14 @@ var CitationManager = (function () {
                     throw new Error("The current bibliographic style does not describe the bibliography");
                 }
 
-                var supSub = _removeSuperSubTags(bibText);
                 var newBibField = {
                     Value: BIB_PREFIX + bibFieldValue + BIB_SUFFIX,
-                    Content: supSub.text
+                    Content: bibText
                 };
 
                 return _addAddinField(newBibField).then(function () {
-                    if (supSub.positions.length) {
-                        return _applySuperSubPositions(supSub.positions);
+                    if (bibResult.supSubPositions && bibResult.supSubPositions.length) {
+                        return _applySuperSubPositions(bibResult.supSubPositions);
                     }
                 }).then(function () {
                     return updatedFields;
@@ -820,8 +856,11 @@ var CitationManager = (function () {
             var formattedText = "";
             if (_formatter) {
                 try {
+                    var rawHtml = _formatter.makeCitationCluster(keysForCluster);
+                    // Extract sup/sub before converting to text
+                    var supSub = _removeSuperSubTags(rawHtml);
                     var tempDiv = document.createElement("div");
-                    tempDiv.innerHTML = _formatter.makeCitationCluster(keysForCluster);
+                    tempDiv.innerHTML = supSub.text;
                     formattedText = tempDiv.innerText;
                 } catch (e) {
                     formattedText = newItems.map(function (it) { return it.title || it.id; }).join("; ");
@@ -832,8 +871,7 @@ var CitationManager = (function () {
 
             citation.properties.formattedCitation = formattedText;
 
-            var supSub = _removeSuperSubTags(formattedText);
-            targetField.Content = supSub.text;
+            targetField.Content = formattedText;
             targetField.Value = CIT_PREFIX + " " + CIT_SUFFIX + JSON.stringify(citation.toJSON());
 
             return _updateAddinFields([targetField]);

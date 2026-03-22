@@ -524,13 +524,19 @@ body {
 
 .selected-item {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
+    flex-direction: column;
     padding: 4px 8px;
     font-size: 10px;
     border-radius: 3px;
     background: #f8f8f8;
     margin-bottom: 2px;
+}
+
+.selected-item-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
 }
 
 .selected-item-text {
@@ -540,12 +546,78 @@ body {
     white-space: nowrap;
 }
 
+.selected-item-controls {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+}
+
+.selected-item-expand {
+    cursor: pointer;
+    font-size: 16px;
+    color: #888;
+    line-height: 1;
+    user-select: none;
+}
+
+.selected-item-expand:hover {
+    color: #333;
+}
+
 .selected-item-remove {
     cursor: pointer;
     color: #CC2936;
     font-size: 14px;
     padding: 0 2px;
     line-height: 1;
+}
+
+/* Citation Options Panel (prefix, suffix, page, suppress-author) */
+.citation-options {
+    padding: 6px 0 2px 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.citation-option-row {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+}
+
+.citation-select {
+    min-width: 80px;
+    max-width: 90px;
+    font-size: 10px;
+    padding: 2px 4px;
+    height: 22px;
+}
+
+.citation-input {
+    flex: 1;
+    font-size: 10px;
+    padding: 2px 6px;
+    height: 22px;
+}
+
+.citation-input-full {
+    width: 100%;
+    font-size: 10px;
+    padding: 2px 6px;
+    height: 22px;
+}
+
+.citation-checkbox {
+    font-size: 10px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    cursor: pointer;
+}
+
+.citation-checkbox input[type="checkbox"] {
+    margin: 0;
 }
 
 /* ========== Action Buttons ========== */

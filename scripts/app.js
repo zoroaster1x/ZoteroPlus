@@ -141,17 +141,17 @@
         isOperationInProgress = inProgress;
         var btns = [
             els.btnAddCitation, els.btnAddNote, els.btnAddBibliography,
- els.btnRefresh, els.btnUnlinkCitations,
- els.btnInsertBibliography, els.btnRefreshAll, els.btnSaveAsText
+            els.btnRefresh, els.btnUnlinkCitations,
+            els.btnInsertBibliography, els.btnRefreshAll, els.btnSaveAsText
         ];
         btns.forEach(function (btn) {
             if (btn) btn.disabled = inProgress;
         });
-            if (!inProgress) {
-                updateInsertButton();
-            } else {
-                els.btnInsertCitation.disabled = true;
-            }
+        if (!inProgress) {
+            updateInsertButton();
+        } else {
+            els.btnInsertCitation.disabled = true;
+        }
     }
 
     // ========== Login & Connection ==========
@@ -215,8 +215,8 @@
         if (ZoteroConnector.loadSavedSettings()) {
             showLoader("Reconnecting...");
             var checkPromise = ZoteroConnector.isOnline()
-            ? ZoteroConnector.checkOnlineAvailability()
-            : ZoteroConnector.checkLocalAvailability();
+                ? ZoteroConnector.checkOnlineAvailability()
+                : ZoteroConnector.checkLocalAvailability();
 
             checkPromise.then(function (available) {
                 if (available) {
@@ -441,9 +441,9 @@
             results.forEach(function (r) {
                 if (r.status === "fulfilled") totalShown += r.value;
             });
-                if (totalShown === 0) {
-                    els.noResults.classList.remove("hidden");
-                }
+            if (totalShown === 0) {
+                els.noResults.classList.remove("hidden");
+            }
         }).catch(function (err) {
             showError(err.message || "Search failed");
         });
@@ -487,6 +487,20 @@
         }
     }
 
+    /**
+     * Item types that should be filtered out from search results.
+     * These are child/attachment items that cannot be properly cited.
+     * Prevents the Zotero plugin showing both item and its PDF file
+     */
+    var EXCLUDED_ITEM_TYPES = [
+        "attachment", "note", "annotation"
+    ];
+
+    function _isExcludedItemType(item) {
+        var itemType = item.type || item.itemType || "";
+        return EXCLUDED_ITEM_TYPES.indexOf(itemType) !== -1;
+    }
+
     function displayResults(res, isGroup) {
         if (!res || !res.items || !res.items.length) {
             return 0;
@@ -499,7 +513,8 @@
             lastSearchResult = res;
         }
 
-        // Fill in user/group IDs
+        // Fill in user/group IDs and filter out non-citable items (PDFs, attachments, notes)
+        var citableItems = [];
         res.items.forEach(function (item) {
             if (isGroup) {
                 item.groupID = res.id;
@@ -516,10 +531,15 @@
                     item.id = item.id.substring(slashIdx + 1);
                 }
             }
+
+            // Filter out PDFs, attachments, notes, and annotations
+            if (!_isExcludedItemType(item)) {
+                citableItems.push(item);
+            }
         });
 
-        // Render items
-        res.items.forEach(function (item) {
+        // Render only citable items
+        citableItems.forEach(function (item) {
             var el = createResultElement(item);
             els.resultsList.appendChild(el);
         });
@@ -529,7 +549,7 @@
             els.loadMoreContainer.classList.remove("hidden");
         }
 
-        return res.items.length;
+        return citableItems.length;
     }
 
     function createResultElement(item) {
@@ -614,6 +634,34 @@
         updateInsertButton();
     }
 
+    /**
+     * Locator types matching CSL/Zotero specification.
+     * Used in the locator type dropdown for citations.
+     */
+    var LOCATOR_TYPES = [
+        { value: "page", label: "Page" },
+        { value: "chapter", label: "Chapter" },
+        { value: "section", label: "Section" },
+        { value: "paragraph", label: "Paragraph" },
+        { value: "line", label: "Line" },
+        { value: "verse", label: "Verse" },
+        { value: "volume", label: "Volume" },
+        { value: "issue", label: "Issue" },
+        { value: "column", label: "Column" },
+        { value: "figure", label: "Figure" },
+        { value: "table", label: "Table" },
+        { value: "folio", label: "Folio" },
+        { value: "note", label: "Note" },
+        { value: "opus", label: "Opus" },
+        { value: "part", label: "Part" },
+        { value: "book", label: "Book" },
+        { value: "title", label: "Title" },
+        { value: "sub-verbo", label: "Sub Verbo" },
+        { value: "appendix", label: "Appendix" },
+        { value: "article", label: "Article" },
+        { value: "rule", label: "Rule" }
+    ];
+
     function updateSelectedDisplay() {
         els.selectedList.innerHTML = "";
         var keys = Object.keys(selectedItems);
@@ -624,9 +672,20 @@
             var div = document.createElement("div");
             div.className = "selected-item";
 
+            var headerRow = document.createElement("div");
+            headerRow.className = "selected-item-header";
+
             var text = document.createElement("span");
             text.className = "selected-item-text";
             text.textContent = item.title || item["title-short"] || item.shortTitle || id;
+
+            var controls = document.createElement("div");
+            controls.className = "selected-item-controls";
+
+            var expandBtn = document.createElement("span");
+            expandBtn.className = "selected-item-expand material-icons-outlined";
+            expandBtn.textContent = "expand_more";
+            expandBtn.title = "Citation options";
 
             var remove = document.createElement("span");
             remove.className = "selected-item-remove";
@@ -636,7 +695,7 @@
                 delete selectedItems[id];
                 updateSelectedDisplay();
                 updateInsertButton();
-                // Uncheck in results list (use CSS.escape for safety)
+                // Uncheck in results list
                 var escapedId = typeof CSS !== "undefined" && CSS.escape ? CSS.escape(id) : id;
                 var resultEl = els.resultsList.querySelector('[data-item-id="' + escapedId + '"]');
                 if (resultEl) {
@@ -646,8 +705,119 @@
                 }
             });
 
-            div.appendChild(text);
-            div.appendChild(remove);
+            controls.appendChild(expandBtn);
+            controls.appendChild(remove);
+            headerRow.appendChild(text);
+            headerRow.appendChild(controls);
+
+            // Expandable citation options panel
+            var optionsPanel = document.createElement("div");
+            optionsPanel.className = "citation-options hidden";
+
+            // Locator type + value row
+            var locatorRow = document.createElement("div");
+            locatorRow.className = "citation-option-row";
+
+            var locatorSelect = document.createElement("select");
+            locatorSelect.className = "form-select citation-select";
+            LOCATOR_TYPES.forEach(function (lt) {
+                var opt = document.createElement("option");
+                opt.value = lt.value;
+                opt.textContent = lt.label;
+                if (lt.value === (item.label || "page")) opt.selected = true;
+                locatorSelect.appendChild(opt);
+            });
+            locatorSelect.addEventListener("change", function () {
+                item.label = locatorSelect.value;
+            });
+
+            var locatorInput = document.createElement("input");
+            locatorInput.type = "text";
+            locatorInput.className = "form-input citation-input";
+            locatorInput.placeholder = "e.g. 42-45";
+            locatorInput.value = item.locator || "";
+            locatorInput.addEventListener("input", function () {
+                var val = locatorInput.value.trim();
+                if (val) {
+                    item.locator = val;
+                } else {
+                    delete item.locator;
+                }
+            });
+
+            locatorRow.appendChild(locatorSelect);
+            locatorRow.appendChild(locatorInput);
+
+            // Prefix input
+            var prefixRow = document.createElement("div");
+            prefixRow.className = "citation-option-row";
+            var prefixInput = document.createElement("input");
+            prefixInput.type = "text";
+            prefixInput.className = "form-input citation-input-full";
+            prefixInput.placeholder = "Prefix (e.g. see )";
+            prefixInput.value = item.prefix || "";
+            prefixInput.addEventListener("input", function () {
+                if (prefixInput.value) {
+                    item.prefix = prefixInput.value;
+                } else {
+                    delete item.prefix;
+                }
+            });
+            prefixRow.appendChild(prefixInput);
+
+            // Suffix input
+            var suffixRow = document.createElement("div");
+            suffixRow.className = "citation-option-row";
+            var suffixInput = document.createElement("input");
+            suffixInput.type = "text";
+            suffixInput.className = "form-input citation-input-full";
+            suffixInput.placeholder = "Suffix (e.g. , emphasis added)";
+            suffixInput.value = item.suffix || "";
+            suffixInput.addEventListener("input", function () {
+                if (suffixInput.value) {
+                    item.suffix = suffixInput.value;
+                } else {
+                    delete item.suffix;
+                }
+            });
+            suffixRow.appendChild(suffixInput);
+
+            // Suppress author checkbox
+            var suppressRow = document.createElement("div");
+            suppressRow.className = "citation-option-row";
+            var suppressLabel = document.createElement("label");
+            suppressLabel.className = "checkbox-label citation-checkbox";
+            var suppressCb = document.createElement("input");
+            suppressCb.type = "checkbox";
+            suppressCb.checked = !!item["suppress-author"];
+            suppressCb.addEventListener("change", function () {
+                if (suppressCb.checked) {
+                    item["suppress-author"] = true;
+                } else {
+                    delete item["suppress-author"];
+                }
+            });
+            var suppressText = document.createElement("span");
+            suppressText.textContent = "Omit Author";
+            suppressLabel.appendChild(suppressCb);
+            suppressLabel.appendChild(suppressText);
+            suppressRow.appendChild(suppressLabel);
+
+            optionsPanel.appendChild(locatorRow);
+            optionsPanel.appendChild(prefixRow);
+            optionsPanel.appendChild(suffixRow);
+            optionsPanel.appendChild(suppressRow);
+
+            // Toggle expand/collapse
+            expandBtn.addEventListener("click", function (e) {
+                e.stopPropagation();
+                var isHidden = optionsPanel.classList.contains("hidden");
+                optionsPanel.classList.toggle("hidden");
+                expandBtn.textContent = isHidden ? "expand_less" : "expand_more";
+            });
+
+            div.appendChild(headerRow);
+            div.appendChild(optionsPanel);
             els.selectedList.appendChild(div);
         });
     }
@@ -711,7 +881,8 @@
                     return CitationManager.insertNote(items);
                 }).then(function (keys) {
                     clearSelection(keys);
-                    return CitationManager.updateCslItems(true, false);
+                    // Pass skipBibUpdate=true to avoid cursor jumping to bibliography
+                    return CitationManager.updateCslItems(true, false, true);
                 });
             });
         });
@@ -766,7 +937,8 @@
                     return CitationManager.insertCitations(items);
                 }).then(function (keys) {
                     clearSelection(keys);
-                    return CitationManager.updateCslItems(true, false);
+                    // Pass skipBibUpdate=true to avoid cursor jumping to bibliography
+                    return CitationManager.updateCslItems(true, false, true);
                 });
             });
         });
@@ -888,7 +1060,7 @@
             if (els.styleSelect.selectedOptions.length &&
                 els.styleSelect.selectedOptions[0].style.display === "none" && firstVisible) {
                 firstVisible.selected = true;
-                }
+            }
         });
 
         // Upload custom CSL
@@ -930,11 +1102,18 @@
             SettingsManager.loadStyle(styleId).then(function () {
                 return SettingsManager.loadLocale(language);
             }).then(function () {
+                // Determine style format from style metadata
+                var styles = SettingsManager.getStyles();
+                var styleInfo = styles.find(function (s) { return s.id === styleId; });
+                var styleFormat = (styleInfo && styleInfo.format) || "author-date";
+
                 // Update citation manager
                 CitationManager.setNotesStyle(notesStyle === "inline" ? null : notesStyle);
-                CitationManager.setStyleFormat(
-                    notesStyle === "footnotes" || notesStyle === "endnotes" ? "note" : "author-date"
-                );
+                if (styleFormat === "note" || notesStyle === "footnotes" || notesStyle === "endnotes") {
+                    CitationManager.setStyleFormat("note");
+                } else {
+                    CitationManager.setStyleFormat(styleFormat);
+                }
 
                 // Refresh all citations with new settings
                 return CitationManager.updateCslItems(true, false);
@@ -1250,6 +1429,12 @@
             // Selected items
             rules += ".selected-header { color: " + theme["text-normal"] + "; }\n";
             rules += ".selected-item { background: " + theme["background-toolbar"] + "; color: " + theme["text-normal"] + "; }\n";
+            rules += ".selected-item-expand { color: " + theme["text-secondary"] + "; }\n";
+            rules += ".selected-item-expand:hover { color: " + theme["text-normal"] + "; }\n";
+            rules += ".citation-options { border-top: 1px solid " + theme["border-regular-control"] + "; }\n";
+            rules += ".citation-select { background: " + theme["background-normal"] + "; border-color: " + theme["border-regular-control"] + "; color: " + theme["text-normal"] + "; }\n";
+            rules += ".citation-input, .citation-input-full { background: " + theme["background-normal"] + "; border-color: " + theme["border-regular-control"] + "; color: " + theme["text-normal"] + "; }\n";
+            rules += ".citation-checkbox { color: " + theme["text-normal"] + "; }\n";
 
             // Buttons
             rules += ".btn-secondary { border-color: " + theme["border-regular-control"] + "; color: " + theme["text-normal"] + "; }\n";

@@ -377,10 +377,29 @@ var SettingsManager = (function () {
             // Initialize citation manager with our managers
             CitationManager.setLocalesManager(localesManager);
             CitationManager.setStylesManager(stylesManager);
-            CitationManager.setNotesStyle(_notesStyle === "inline" ? null : _notesStyle);
-            CitationManager.setStyleFormat(
-                _notesStyle === "footnotes" || _notesStyle === "endnotes" ? "note" : "author-date"
-            );
+
+            // Determine style format from the style's metadata (categories.format)
+            // This fixes Issue #497: footnotes not preserved after restart
+            var styleFormat = "author-date";
+            var styleId = getLastUsedStyleId();
+            if (styleId) {
+                var styleInfo = _styles.find(function (s) { return s.id === styleId; });
+                if (styleInfo && styleInfo.format) {
+                    styleFormat = styleInfo.format;
+                }
+            }
+
+            // If the CSL style is a "note" format, use the user's chosen notes style.
+            // If the user selected footnotes/endnotes, also set format to "note".
+            if (styleFormat === "note" || _notesStyle === "footnotes" || _notesStyle === "endnotes") {
+                CitationManager.setStyleFormat("note");
+                CitationManager.setNotesStyle(_notesStyle === "inline" ? null : _notesStyle);
+            } else {
+                CitationManager.setNotesStyle(_notesStyle === "inline" ? null : _notesStyle);
+                CitationManager.setStyleFormat(
+                    _notesStyle === "footnotes" || _notesStyle === "endnotes" ? "note" : styleFormat
+                );
+            }
         });
     }
 
